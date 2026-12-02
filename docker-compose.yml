@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_DB: z, POSTGRES_USER: z, POSTGRES_PASSWORD: z }
+    ports: ["5432:5432"]
+  api:
+    build: .
+    depends_on: [db]
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/z
+      Z_JWT_SECRET: ${Z_JWT_SECRET:?set Z_JWT_SECRET (32+ chars) in .env}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
