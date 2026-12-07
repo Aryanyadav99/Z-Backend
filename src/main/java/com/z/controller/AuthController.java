@@ -14,10 +14,7 @@ public class AuthController {
   private final AuthService auth;
   public AuthController(AuthService auth) { this.auth = auth; }
 
-  @PostMapping("/register") @ResponseStatus(HttpStatus.CREATED)
-  public AuthResponse register(@Valid @RequestBody RegisterRequest r) { return auth.register(r); }
-
-  @PostMapping("/login") public AuthResponse login(@Valid @RequestBody LoginRequest r) { return auth.login(r); }
+  @PostMapping("/google") public AuthResponse google(@Valid @RequestBody GoogleRequest r) { return auth.google(r); }
 
   @GetMapping("/me") public MeResponse me(@AuthenticationPrincipal AuthUser u) { return auth.me(u.id()); }
 

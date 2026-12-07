@@ -18,17 +18,17 @@ public class SecurityConfig {
   @Bean
   SecurityFilterChain chain(HttpSecurity http, JwtService jwt) throws Exception {
     http.csrf(c -> c.disable())
-        .cors(Customizer.withDefaults())
-        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(a -> a
-            .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-            .requestMatchers("/api/auth/register", "/api/auth/login", "/api/clash/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
-            .requestMatchers("/api/admin/**").hasRole("ADMIN")
-            .anyRequest().authenticated())
-        .exceptionHandling(e -> e
-            .authenticationEntryPoint((req, res, ex) -> json(res, 401, "Please sign in"))
-            .accessDeniedHandler((req, res, ex) -> json(res, 403, "Not allowed")))
-        .addFilterBefore(new JwtAuthFilter(jwt), UsernamePasswordAuthenticationFilter.class);
+            .cors(Customizer.withDefaults())
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(a -> a
+                    .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                    .requestMatchers("/api/auth/google", "/api/clash/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    .anyRequest().authenticated())
+            .exceptionHandling(e -> e
+                    .authenticationEntryPoint((req, res, ex) -> json(res, 401, "Please sign in"))
+                    .accessDeniedHandler((req, res, ex) -> json(res, 403, "Not allowed")))
+            .addFilterBefore(new JwtAuthFilter(jwt), UsernamePasswordAuthenticationFilter.class);
     return http.build();
   }
 

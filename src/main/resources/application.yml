@@ -16,13 +16,14 @@ spring:
 z:
   cors-origins: ${CORS_ORIGINS:http://localhost:8080}
   admin-emails: ${Z_ADMIN_EMAILS:}
+  google-client-id: ${GOOGLE_CLIENT_ID:}      # Google OAuth Web Client ID
   jwt:
     secret: ${Z_JWT_SECRET:}                # required, at least 32 characters
     ttl-hours: ${Z_JWT_TTL_HOURS:72}
   revision:
-    min-gap-hours: ${Z_REVISION_MIN_GAP_HOURS:12}   # btwn two revision time !!!
+    min-gap-hours: ${Z_REVISION_MIN_GAP_HOURS:12}   # two successes must be this far apart to count separately
   ai:
-    provider: ${AI_PROVIDER:openai}          # openai | anthropic (will use grok key beacuse it fessible for free)
+    provider: ${AI_PROVIDER:openai}          # openai | anthropic
     model: ${AI_MODEL:gpt-4o-mini}
     base-url: ${AI_BASE_URL:}                # optional: any OpenAI-compatible endpoint
     max-tokens: ${AI_MAX_TOKENS:1200}

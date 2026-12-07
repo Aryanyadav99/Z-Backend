@@ -3,54 +3,44 @@ package com.z.service;
 import com.z.dto.AuthDto.*;
 import com.z.entity.User;
 import com.z.enums.Role;
-import com.z.exception.ApiException;
+import com.z.exception.*;
 import com.z.mapper.Views;
 import com.z.repository.UserRepository;
+import com.z.security.GoogleTokenVerifier;
 import com.z.security.JwtService;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.HashSet;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
 
 @Service
 public class AuthService {
   private final UserRepository users;
-  private final PasswordEncoder encoder;
   private final JwtService jwt;
   private final AiUsageService usage;
   private final Set<String> adminEmails;
+  private final GoogleTokenVerifier google;
 
-  public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, AiUsageService usage,
+  public AuthService(UserRepository users, JwtService jwt, AiUsageService usage, GoogleTokenVerifier google,
                      @Value("${z.admin-emails:}") String adminEmails) {
-    this.users = users; this.encoder = encoder; this.jwt = jwt; this.usage = usage;
+    this.users = users; this.jwt = jwt; this.usage = usage; this.google = google;
     this.adminEmails = new HashSet<>();
     for (String e : adminEmails.split(",")) if (!e.isBlank()) this.adminEmails.add(e.trim().toLowerCase(Locale.ROOT));
   }
 
+  /** Only sign-in path: Google-verified email, so throwaway/fake emails cannot create accounts. */
   @Transactional
-  public AuthResponse register(RegisterRequest r) {
-    String email = r.email().trim().toLowerCase(Locale.ROOT);
-    if (users.existsByEmailIgnoreCase(email)) throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists");
-    User u = new User();
-    u.setEmail(email);
-    u.setPasswordHash(encoder.encode(r.password()));
-    u.setDisplayName(r.displayName().trim());
-    u.setRole(adminEmails.contains(email) ? Role.ADMIN : Role.USER);
-    users.save(u);
-    return new AuthResponse(jwt.issue(u.getId(), u.getRole()), Views.user(u));
-  }
-
-  @Transactional(readOnly = true)
-  public AuthResponse login(LoginRequest r) {
-    User u = users.findByEmailIgnoreCase(r.email().trim())
-        .filter(x -> encoder.matches(r.password(), x.getPasswordHash()))
-        .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Wrong email or password"));
+  public AuthResponse google(GoogleRequest r) {
+    GoogleTokenVerifier.GoogleUser g = google.verify(r.credential());
+    String email = g.email().trim().toLowerCase(Locale.ROOT);
+    User u = users.findByEmailIgnoreCase(email).orElseGet(() -> {
+      User n = new User();
+      n.setEmail(email);
+      n.setDisplayName(g.name().length() > 80 ? g.name().substring(0, 80) : g.name());
+      n.setRole(adminEmails.contains(email) ? Role.ADMIN : Role.USER);
+      return users.save(n);
+    });
     return new AuthResponse(jwt.issue(u.getId(), u.getRole()), Views.user(u));
   }
 
