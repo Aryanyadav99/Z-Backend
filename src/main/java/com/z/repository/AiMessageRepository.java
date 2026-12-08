@@ -1,0 +1,13 @@
+package com.z.repository;
+
+import com.z.entity.AiMessage;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface AiMessageRepository extends JpaRepository<AiMessage, UUID> {
+  List<AiMessage> findBySessionIdOrderByCreatedAtAsc(UUID sessionId);
+  List<AiMessage> findBySessionIdOrderByCreatedAtDesc(UUID sessionId, Pageable p);
+}
