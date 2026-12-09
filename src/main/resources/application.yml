@@ -26,7 +26,7 @@ z:
     provider: ${AI_PROVIDER:openai}          # openai | anthropic
     model: ${AI_MODEL:gpt-4o-mini}
     base-url: ${AI_BASE_URL:}                # optional: any OpenAI-compatible endpoint
-    max-tokens: ${AI_MAX_TOKENS:1200}
+    max-tokens: ${AI_MAX_TOKENS:4096}
     timeout-seconds: ${AI_TIMEOUT:30}
     openai-key: ${OPENAI_API_KEY:}
     anthropic-key: ${ANTHROPIC_API_KEY:}
