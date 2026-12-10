@@ -35,6 +35,12 @@ public class HttpLlmProvider implements LlmProvider {
     }
   }
 
+  @Override public Completion complete(String system, List<Msg> messages, boolean jsonMode) {
+    if (jsonMode) return complete(system, messages);
+    if (!props.keyConfigured()) throw new AiUnavailableException("AI is not configured on the server yet");
+    return send(system, messages, false);
+  }
+
   private static final class JsonModeRejected extends RuntimeException {
     JsonModeRejected(String m) { super(m); }
   }

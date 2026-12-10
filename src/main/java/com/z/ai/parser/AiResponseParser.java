@@ -15,26 +15,36 @@ public class AiResponseParser {
           .configure(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL, true);
 
   public AiResponse parse(String raw) {
-    if (raw == null) return fallback("");
-    int s = raw.indexOf('{'), e = raw.lastIndexOf('}');
-    if (s < 0 || e <= s) return plain(raw);
+    if (raw == null || raw.isBlank()) return fallback("");
+    String t = raw.strip();
+    // Strip a ```json fence if the model wrapped its JSON.
+    if (t.startsWith("```")) t = t.replaceFirst("^```[a-zA-Z]*\\s*", "").replaceFirst("\\s*```$", "").strip();
+    // Only treat it as JSON when the whole reply is an object; code with braces inside text is plain.
+    if (!t.startsWith("{") || !t.endsWith("}")) return plain(raw);
     try {
-      AiResponse r = json.readValue(raw.substring(s, e + 1), AiResponse.class);
-      if (r.message() == null || r.message().isBlank()) return fallback(raw);
+      AiResponse r = json.readValue(t, AiResponse.class);
+      if (blank(r.message())) return plain(raw);
       List<AiResponse.Mistake> mistakes = r.mistakes() == null ? List.of() : r.mistakes().stream()
               .filter(m -> m != null && m.category() != null && m.description() != null && !m.description().isBlank())
               .map(m -> new AiResponse.Mistake(m.category(), m.description(), m.evidence(),
                       Double.isFinite(m.confidence()) ? Math.max(0, Math.min(1, m.confidence())) : 0))
               .limit(1)
               .toList();
-      List<String> options = r.options() == null ? null : r.options().stream().filter(o -> o != null && !o.isBlank()).limit(6).toList();
+      List<String> options = r.options() == null ? null : r.options().stream().filter(o -> !blank(o)).limit(6).toList();
       return new AiResponse(r.responseType() == null ? ResponseType.EXPLANATION : r.responseType(),
-              r.message(), r.question(), options, r.correctPattern(), mistakes, r.complexity(),
-              r.isOptimal(), r.nextStep(), r.problemTitle(), r.problemPattern(), r.problemDifficulty());
+              r.message(), clean(r.question()), options == null || options.isEmpty() ? null : options,
+              clean(r.correctPattern()), mistakes, r.complexity(),
+              r.isOptimal(), clean(r.nextStep()), clean(r.problemTitle()), clean(r.problemPattern()), clean(r.problemDifficulty()));
     } catch (Exception ex) {
-      return fallback(raw);
+      return plain(raw);
     }
   }
+
+  /** Typed CHAT answers are plain markdown; never parse them as JSON. */
+  public AiResponse plainText(String raw) { return raw == null || raw.isBlank() ? fallback("") : plain(raw); }
+
+  private static boolean blank(String v) { return v == null || v.isBlank() || v.strip().equalsIgnoreCase("null"); }
+  private static String clean(String v) { return blank(v) ? null : v; }
 
   /** Plain-text answer (e.g. after a JSON-mode retry): show it as-is instead of a generic error. */
   private AiResponse plain(String raw) {
