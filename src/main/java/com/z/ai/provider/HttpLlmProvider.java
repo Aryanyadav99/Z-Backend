@@ -28,8 +28,7 @@ public class HttpLlmProvider implements LlmProvider {
     try {
       return send(system, messages, true);
     } catch (JsonModeRejected e) {
-      // Groq/OpenAI return 400 (json_validate_failed) when long free-form answers (full code) break or
-      // truncate the JSON; retry once in plain-text mode and let the parser wrap the text.
+      // Some OpenAI-compatible providers reject response_format=json_object; retry once without it.
       log.warn("AI JSON mode rejected, retrying without response_format: {}", e.getMessage());
       return send(system, messages, false);
     }
@@ -70,18 +69,42 @@ public class HttpLlmProvider implements LlmProvider {
 
       HttpResponse<String> res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
       if (res.statusCode() == 429) throw new AiUnavailableException("The AI provider is rate limiting requests. Try again shortly.");
-      if (res.statusCode() == 400 && jsonMode && !claude)
+      if (jsonMode && !claude && jsonModeRejectedByProvider(res.statusCode(), res.body()))
         throw new JsonModeRejected(res.body().length() > 300 ? res.body().substring(0, 300) : res.body());
       if (res.statusCode() >= 400) log.warn("AI provider {} body: {}", res.statusCode(), res.body().length() > 300 ? res.body().substring(0, 300) : res.body());
       if (res.statusCode() >= 400) throw new AiUnavailableException("AI provider returned " + res.statusCode());
       JsonNode root = json.readTree(res.body());
       JsonNode usage = root.path("usage");
       String text = claude ? root.path("content").path(0).path("text").asText()
-              : root.path("choices").path(0).path("message").path("content").asText();
+              : extractOpenAiText(root.path("choices").path(0).path("message").path("content"));
       int in = claude ? usage.path("input_tokens").asInt() : usage.path("prompt_tokens").asInt();
       int out = claude ? usage.path("output_tokens").asInt() : usage.path("completion_tokens").asInt();
       return new Completion(text, in, out);
     } catch (AiUnavailableException | JsonModeRejected e) { throw e;
     } catch (Exception e) { throw new AiUnavailableException("AI provider is unreachable or timed out"); }
+  }
+
+  private static boolean jsonModeRejectedByProvider(int statusCode, String body) {
+    if (!(statusCode == 400 || statusCode == 404 || statusCode == 415 || statusCode == 422)) return false;
+    String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+    return b.contains("response_format") || b.contains("json_object") || b.contains("json schema")
+            || b.contains("unsupported") || b.contains("not supported");
+  }
+
+  private static String extractOpenAiText(JsonNode contentNode) {
+    if (contentNode == null || contentNode.isMissingNode() || contentNode.isNull()) return "";
+    if (contentNode.isTextual()) return contentNode.asText();
+    if (contentNode.isArray()) {
+      StringBuilder sb = new StringBuilder();
+      for (JsonNode part : contentNode) {
+        JsonNode t = part.path("text");
+        if (t.isTextual() && !t.textValue().isBlank()) {
+          if (!sb.isEmpty()) sb.append('\n');
+          sb.append(t.textValue());
+        }
+      }
+      return sb.toString();
+    }
+    return contentNode.asText("");
   }
 }

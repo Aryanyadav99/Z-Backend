@@ -1,0 +1,37 @@
+server:
+  port: ${PORT:8081}
+  tomcat:
+    max-swallow-size: 1MB
+    max-http-form-post-size: 1MB
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/z}
+    username: ${DB_USER:z}
+    password: ${DB_PASSWORD:z}
+  jpa:
+    hibernate.ddl-auto: validate
+    open-in-view: false
+  jackson:
+    default-property-inclusion: non_null
+z:
+  cors-origins: ${CORS_ORIGINS:http://localhost:8080}
+  admin-emails: ${Z_ADMIN_EMAILS:}
+  google-client-id: ${GOOGLE_CLIENT_ID:}      # Google OAuth Web Client ID
+  jwt:
+    secret: ${Z_JWT_SECRET:}                # required, at least 32 characters
+    ttl-hours: ${Z_JWT_TTL_HOURS:72}
+  revision:
+    min-gap-hours: ${Z_REVISION_MIN_GAP_HOURS:12}   # two successes must be this far apart to count separately
+  ai:
+    provider: ${AI_PROVIDER:openai}          # openai | anthropic
+    model: ${AI_MODEL:gpt-4o-mini}
+    base-url: ${AI_BASE_URL:}                # optional: any OpenAI-compatible endpoint
+    max-tokens: ${AI_MAX_TOKENS:4096}
+    timeout-seconds: ${AI_TIMEOUT:30}
+    openai-key: ${OPENAI_API_KEY:}
+    anthropic-key: ${ANTHROPIC_API_KEY:}
+    requests-per-minute: ${AI_RPM:10}
+    daily-quota: ${AI_DAILY_QUOTA:50}        # AI replies per user per UTC day
+logging:
+  level:
+    org.hibernate.SQL: warn

@@ -19,10 +19,10 @@ public class AiResponseParser {
     String t = raw.strip();
     // Strip a ```json fence if the model wrapped its JSON.
     if (t.startsWith("```")) t = t.replaceFirst("^```[a-zA-Z]*\\s*", "").replaceFirst("\\s*```$", "").strip();
-    // Only treat it as JSON when the whole reply is an object; code with braces inside text is plain.
-    if (!t.startsWith("{") || !t.endsWith("}")) return plain(raw);
+    String candidate = extractJsonObject(t);
+    if (candidate == null) return plain(raw);
     try {
-      AiResponse r = json.readValue(t, AiResponse.class);
+      AiResponse r = json.readValue(candidate, AiResponse.class);
       if (blank(r.message())) return plain(raw);
       List<AiResponse.Mistake> mistakes = r.mistakes() == null ? List.of() : r.mistakes().stream()
               .filter(m -> m != null && m.category() != null && m.description() != null && !m.description().isBlank())
@@ -45,6 +45,34 @@ public class AiResponseParser {
 
   private static boolean blank(String v) { return v == null || v.isBlank() || v.strip().equalsIgnoreCase("null"); }
   private static String clean(String v) { return blank(v) ? null : v; }
+
+  private static String extractJsonObject(String text) {
+    if (text.startsWith("{") && text.endsWith("}")) return text;
+    int start = text.indexOf('{');
+    if (start < 0) return null;
+    int depth = 0;
+    boolean inString = false;
+    boolean escaped = false;
+    for (int i = start; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (c == '\\') escaped = true;
+        else if (c == '"') inString = false;
+        continue;
+      }
+      if (c == '"') {
+        inString = true;
+        continue;
+      }
+      if (c == '{') depth++;
+      else if (c == '}') {
+        depth--;
+        if (depth == 0) return text.substring(start, i + 1);
+      }
+    }
+    return null;
+  }
 
   /** Plain-text answer (e.g. after a JSON-mode retry): show it as-is instead of a generic error. */
   private AiResponse plain(String raw) {
